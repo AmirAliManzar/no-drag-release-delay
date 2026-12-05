@@ -17,6 +17,10 @@ final class AppState: ObservableObject {
     @Published private(set) var threeFingerDrag = TrackpadSettings.threeFingerDragEnabled
     @Published private(set) var releases = 0
     @Published private(set) var swallowed = 0
+    /// Whether the event tap is running. Published so the Setup window's status
+    /// pill leaves “Starting…” the moment the tap comes up, instead of waiting
+    /// for the first release to push a change through.
+    @Published private(set) var tapReady = false
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
     @Published private(set) var needsMoveToApplications = Installer.needsMove
 
@@ -36,12 +40,13 @@ final class AppState: ObservableObject {
         assign(\.threeFingerDrag, TrackpadSettings.threeFingerDragEnabled)
         assign(\.releases, Engine.shared.releaseCount)
         assign(\.swallowed, Engine.shared.swallowedCount)
+        assign(\.tapReady, Engine.shared.tapReady)
         assign(\.launchAtLogin, SMAppService.mainApp.status == .enabled)
     }
 
     /// A gesture only reaches the engine when both switches agree.
     var isOperational: Bool {
-        trusted && isEnabled && tapToDrag && !dragLock && Engine.shared.tapReady
+        trusted && isEnabled && tapToDrag && !dragLock && tapReady
     }
 
     // MARK: - Mutations
@@ -100,9 +105,12 @@ final class AppState: ObservableObject {
     }
 
     func openAccessibilitySettings() {
+        // The modern pane identifier comes first: the pre-Ventura one still
+        // resolves, so trying it first lands on the top of System Settings
+        // rather than on the Accessibility list.
         open([
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
             "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
         ])
     }
 

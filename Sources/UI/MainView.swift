@@ -54,7 +54,7 @@ struct MainView: View {
         if !state.trusted { return "Needs permission" }
         if !state.tapToDrag { return "Tap to drag is off" }
         if state.dragLock { return "Drag lock is on" }
-        return Engine.shared.tapReady ? "Active" : "Starting…"
+        return state.tapReady ? "Active" : "Starting…"
     }
 
     // MARK: - Move banner
