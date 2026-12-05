@@ -100,6 +100,15 @@ if [ -n "$SIGN_IDENTITY" ]; then
     codesign --force --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP"
 else
     codesign --force --sign - --identifier "$BUNDLE_ID" --timestamp=none "$APP"
+
+    # An ad-hoc signature carries a fresh hash on every build, and macOS
+    # invalidates the Accessibility grant together with it. A silent fallback
+    # therefore looks like a working build and then asks for the permission
+    # again after every rebuild and every update.
+    echo
+    echo "warning: signed ad-hoc: the Accessibility grant will not survive" >&2
+    echo "         this build. Set CODESIGN_IDENTITY, or install the" >&2
+    echo "         'NDRD Local' identity in the login keychain." >&2
 fi
 codesign --verify --strict "$APP"
 
