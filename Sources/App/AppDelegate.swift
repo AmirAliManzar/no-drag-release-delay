@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var pollTimer: Timer?
     private var trusted = AXIsProcessTrusted()
+    private var activity: NSObjectProtocol?
 
     // MARK: - Lifecycle
 
@@ -33,6 +34,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         buildStatusMenu()
         applyPresentation()
 
+        // App Nap throttles a background accessory app: its timers stretch out
+        // and the event tap is stalled with them, which reads as the app
+        // quietly going dead while it is still running. The activity allows
+        // idle sleep on purpose, so the Mac still sleeps as it should.
+        activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                        reason: "tap-drag releases")
+
         Engine.shared.start()
 
         startPolling()
@@ -45,6 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         Engine.shared.stop()
+        if let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -284,6 +296,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                           object: nil,
                                                           queue: .main) { [weak self] _ in
             self?.refreshTrust()
+        }
+
+        // Sleep, a screen lock and a session switch all switch the event tap
+        // off and invalidate the trackpad objects, and none of them leaves a
+        // sign the app can find from inside: the tap is dead the moment the
+        // system stops it. Rebuilding both on the way back is what makes the
+        // app recover without a relaunch.
+        for name in [NSWorkspace.didWakeNotification,
+                     NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.sessionDidBecomeActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name,
+                                                              object: nil,
+                                                              queue: .main) { [weak self] _ in
+                Log.shared.info("back from sleep or a locked session: rebuilding")
+                Engine.shared.restart()
+                self?.refreshTrust()
+            }
         }
     }
 
