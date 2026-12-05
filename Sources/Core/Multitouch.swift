@@ -28,6 +28,10 @@ final class Multitouch {
     private var identifiers: Set<UInt64> = []
     private var callback: ContactCallback?
 
+    /// Called with the identifier of every device that left the list between
+    /// two scans, so the owner can drop whatever it was tracking for it.
+    var onDeviceRemoved: ((UInt64) -> Void)?
+
     private var createListFn: CreateListFn?
     private var registerFn: RegisterFn?
     private var unregisterFn: UnregisterFn?
@@ -68,25 +72,45 @@ final class Multitouch {
         return refresh()
     }
 
-    /// Registers any trackpad that was not present at the previous scan.
+    /// Registers any trackpad that was not present at the previous scan and
+    /// forgets every one that has left it. Returns the number registered.
+    ///
+    /// Forgetting is what makes a reconnected device work again: `identifiers`
+    /// alone would suppress its registration for the rest of the session, and the
+    /// app would silently stop seeing that trackpad.
     @discardableResult
     func refresh() -> Int {
         guard let createListFn, let list = createListFn()?.takeRetainedValue() else { return 0 }
 
+        var present = Set<UInt64>()
+        var current: [Device] = []
         var added = 0
+
         for index in 0..<CFArrayGetCount(list) {
             guard let raw = CFArrayGetValueAtIndex(list, index) else { continue }
             let device = Device(mutating: raw)
 
             let identifier = identity(of: device)
+            present.insert(identifier)
+            current.append(device)
+
             guard !identifiers.contains(identifier) else { continue }
 
             identifiers.insert(identifier)
-            devices.append(device)
             registerFn?(device, callback)
             _ = startFn?(device, 0)
             added += 1
         }
+
+        // The device objects are handed out fresh by every scan, so only the
+        // pointers from the latest one are ever used again.
+        devices = current
+
+        for identifier in identifiers.subtracting(present) {
+            identifiers.remove(identifier)
+            onDeviceRemoved?(identifier)
+        }
+
         return added
     }
 

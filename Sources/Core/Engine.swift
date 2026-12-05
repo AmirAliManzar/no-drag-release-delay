@@ -75,6 +75,10 @@ final class Engine {
     // MARK: - Lifecycle
 
     func start() {
+        multitouch.onDeviceRemoved = { [weak self] identifier in
+            self?.deviceLeft(identifier)
+        }
+
         let count = multitouch.start(callback: multitouchCallback)
         Log.shared.info("multitouch: \(count) device(s)")
 
@@ -95,6 +99,15 @@ final class Engine {
         tapSource = nil
         tapReady = false
         multitouch.stop()
+
+        // A stale contact count would keep the engine from ever acting again.
+        lock.lock()
+        contactsByDevice.removeAll()
+        contacts = 0
+        observedButtonDown = false
+        awaitingStrayUp = false
+        generation &+= 1
+        lock.unlock()
     }
 
     /// A Magic Trackpad can appear long after launch, so the device list is
@@ -177,9 +190,32 @@ final class Engine {
         lock.unlock()
     }
 
+    /// A trackpad that disappeared — unplugged, powered off, out of range — can
+    /// never send the lift that would end the touch it was holding. Its contacts
+    /// must not survive it: a count stuck above zero would silently stop the
+    /// engine for the rest of the session, and a drag it was holding would never
+    /// be released. The moment it vanishes is treated as that lift.
+    private func deviceLeft(_ device: UInt64) {
+        lock.lock()
+        let hadContacts = contactsByDevice.removeValue(forKey: device) != nil
+        let previous = contacts
+        contacts = contactsByDevice.values.max() ?? 0
+        let now = uptime()
+        let ended = previous > 0 && contacts == 0
+        if ended { liftAt = now }
+        lock.unlock()
+
+        guard hadContacts, ended else { return }
+        Log.shared.info("a trackpad left while touched — treating it as a lift")
+        scheduleRelease()
+    }
+
     private func scheduleRelease() {
+        lock.lock()
         generation &+= 1
         let token = generation
+        lock.unlock()
+
         DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + Self.settleDelay) { [weak self] in
             self?.releaseIfNeeded(token)
         }
@@ -191,7 +227,6 @@ final class Engine {
             lock.unlock()
             return
         }
-        let began = touchBeganAt
         let lifted = liftAt
         lock.unlock()
 
