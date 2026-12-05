@@ -8,7 +8,7 @@
 No delayed drop · no stray click · no Xcode required
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v1.1.0-5865F2.svg)](https://github.com/AmirAliManzar/no-drag-release-delay/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.4.0-5865F2.svg)](https://github.com/AmirAliManzar/no-drag-release-delay/releases/latest)
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black.svg)](#requirements)
 [![Universal](https://img.shields.io/badge/arch-arm64%20%7C%20x86__64-lightgrey.svg)](#requirements)
 
@@ -165,7 +165,8 @@ cd no-drag-release-delay
 Output lands in `build/<arch>/No Drag Release Delay.app`. Add `--install` to copy it to
 `/Applications`.
 
-Release artifacts — per-architecture `.pkg` installers and `.dmg` images, plus checksums:
+Release artifacts — per-architecture `.pkg` installers, `.dmg` images and `.app.zip`
+bundles, plus checksums:
 
 ```sh
 ./scripts/package.sh
@@ -184,6 +185,12 @@ ditto -c -k --keepParent "build/universal/No Drag Release Delay.app" build/unive
 xcrun notarytool submit build/universal.zip --keychain-profile notary --wait
 xcrun stapler staple "build/universal/No Drag Release Delay.app"
 ```
+
+Releases are signed with the same `NDRD Local` identity for the same reason: it is the
+only thing that keeps the Accessibility grant alive across updates. To reproduce that on
+CI, add the identity's `.p12` (base64-encoded) as the `SIGNING_CERTIFICATE` secret and
+its password as `SIGNING_PASSWORD`. Without them the workflow signs ad-hoc, and every
+update asks for the permission again.
 
 ## Architecture
 
@@ -241,9 +248,11 @@ tail -f ~/Library/Logs/NoDragReleaseDelay.log
 
 ## Privacy
 
-No network access, no analytics, no update check. The only file the app writes is its own
-log in `~/Library/Logs`, which never contains keystrokes, window titles, or clipboard
-contents — only contact counts and timings.
+No analytics, no accounts, no telemetry. The app's only network request is the update
+check: while *Update automatically* is on, it asks `api.github.com` for the latest release
+tag shortly after launch and every six hours — turn it off and the app never touches the
+network. The only file it writes is its own log in `~/Library/Logs`, which never contains
+keystrokes, window titles, or clipboard contents — only contact counts and timings.
 
 ## License
 
