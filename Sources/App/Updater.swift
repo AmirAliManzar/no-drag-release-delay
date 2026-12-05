@@ -27,6 +27,8 @@ final class Updater: ObservableObject {
     private let repoBase = "https://github.com/AmirAliManzar/no-drag-release-delay"
     private let apiURL = URL(string: "https://api.github.com/repos/AmirAliManzar/no-drag-release-delay/releases/latest")!
     private var autoTimer: Timer?
+    private var launchCheckFired = false
+    private var launchCheckPending = false
 
     private init() {
         rescheduleAutoCheck()
@@ -150,10 +152,18 @@ final class Updater: ObservableObject {
         autoTimer = nil
         guard Preferences.shared.autoUpdate, canSelfUpdate else { return }
 
-        // First pass shortly after launch, then every six hours.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
-            guard Preferences.shared.autoUpdate else { return }
-            self?.checkForUpdates()
+        // One check shortly after launch, then every six hours. A preference
+        // change re-arms the repeating timer but must not restart the launch
+        // countdown, and never stack a second check on top of it.
+        if !launchCheckFired && !launchCheckPending {
+            launchCheckPending = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+                guard let self else { return }
+                self.launchCheckPending = false
+                self.launchCheckFired = true
+                guard Preferences.shared.autoUpdate else { return }
+                self.checkForUpdates()
+            }
         }
         autoTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
             self?.checkForUpdates()
