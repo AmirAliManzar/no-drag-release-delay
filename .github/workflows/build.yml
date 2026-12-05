@@ -8,11 +8,15 @@ on:
 jobs:
   build:
     runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x86_64]
     steps:
       - uses: actions/checkout@v4
-      - name: Compile universal
-        run: ./scripts/build.sh universal
-      - name: Verify slices
+      - name: Compile ${{ matrix.arch }}
+        run: ./scripts/build.sh ${{ matrix.arch }}
+      - name: Verify the ${{ matrix.arch }} build
         run: |
-          lipo -archs "build/universal/No Drag Release Delay.app/Contents/MacOS/NoDragReleaseDelay"
-          codesign --verify --strict "build/universal/No Drag Release Delay.app"
+          lipo -archs "build/${{ matrix.arch }}/No Drag Release Delay.app/Contents/MacOS/NoDragReleaseDelay"
+          codesign --verify --strict "build/${{ matrix.arch }}/No Drag Release Delay.app"
