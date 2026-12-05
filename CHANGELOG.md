@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] — 2026-12-05
+
+### Fixed
+
+- The app no longer looks open while doing nothing after the Mac sleeps or the screen
+  unlocks. Sleep, a screen lock and a session switch all switch the event tap off and
+  invalidate the trackpad objects without telling the app, and a switched-off tap
+  delivers no events, so nothing inside it could ever notice. Both halves are rebuilt
+  on the way back instead.
+- A tap the system switches off on its own is put back within two seconds, and replaced
+  when the system refuses to switch that one on again: the app no longer needs a
+  relaunch to start working again.
+- App Nap no longer throttles the engine while it sits in the background. The activity
+  never keeps the Mac awake, only the app responsive.
+
 ## [1.4.0] — 2026-12-05
 
 ### Fixed
@@ -134,6 +149,7 @@ All notable changes to this project are documented here. The format follows
 - Requires macOS 13 or later and Accessibility permission.
 - Inactive while drag lock is enabled, by design.
 
+[1.4.1]: https://github.com/AmirAliManzar/no-drag-release-delay/releases/tag/v1.4.1
 [1.4.0]: https://github.com/AmirAliManzar/no-drag-release-delay/releases/tag/v1.4.0
 [1.3.0]: https://github.com/AmirAliManzar/no-drag-release-delay/releases/tag/v1.3.0
 [1.2.1]: https://github.com/AmirAliManzar/no-drag-release-delay/releases/tag/v1.2.1
