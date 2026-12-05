@@ -114,6 +114,17 @@ final class Multitouch {
         return added
     }
 
+    /// Registers every trackpad from scratch. Sleep invalidates the device
+    /// objects handed out before it, so their frames stop arriving without a
+    /// word; only a fresh registration brings them back.
+    @discardableResult
+    func restart() -> Int {
+        guard handle != nil else { return 0 }
+        devices.removeAll()
+        identifiers.removeAll()
+        return refresh()
+    }
+
     func stop() {
         for device in devices {
             if let stopFn { _ = stopFn(device) }

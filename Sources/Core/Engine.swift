@@ -53,6 +53,9 @@ final class Engine {
     private var tap: CFMachPort?
     private var tapSource: CFRunLoopSource?
     private var deviceScan: DispatchSourceTimer?
+    private var healthTimer: DispatchSourceTimer?
+    private var rebuiltAt: TimeInterval = 0
+    private var retriedDevicesAt: TimeInterval = 0
 
     /// Button state as observed by the event tap. More trustworthy than
     /// `CGEventSource.buttonState` for a drag the trackpad driver is holding,
@@ -84,11 +87,32 @@ final class Engine {
 
         createTapIfPossible()
         startDeviceScan()
+        startHealthCheck()
+    }
+
+    /// Rebuilds both halves of the engine. Sleep, a screen lock and a session
+    /// switch all switch the tap off and invalidate the trackpad objects, and
+    /// none of them leaves anything behind that the app could find from inside:
+    /// a disabled tap delivers no events at all. Without this the app looks
+    /// open, does nothing, and only a relaunch brings it back.
+    func restart() {
+        stopTap()
+        resetContacts()
+        multitouch.restart()
+        createTapIfPossible()
     }
 
     func stop() {
         deviceScan?.cancel()
         deviceScan = nil
+        healthTimer?.cancel()
+        healthTimer = nil
+        stopTap()
+        multitouch.stop()
+        resetContacts()
+    }
+
+    private func stopTap() {
         if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
         }
@@ -98,9 +122,11 @@ final class Engine {
         tap = nil
         tapSource = nil
         tapReady = false
-        multitouch.stop()
+        DispatchQueue.main.async { self.onChange?() }
+    }
 
-        // A stale contact count would keep the engine from ever acting again.
+    /// A stale contact count would keep the engine from ever acting again.
+    private func resetContacts() {
         lock.lock()
         contactsByDevice.removeAll()
         contacts = 0
@@ -125,6 +151,50 @@ final class Engine {
         }
         timer.resume()
         deviceScan = timer
+    }
+
+    /// The event tap is the one part of the engine that cannot look after
+    /// itself: once the system switches it off it delivers nothing, so neither
+    /// `handle` nor the disabled-tap notification can ever run again. Sleep, a
+    /// screen lock, a session switch and the tap timeout all do exactly that,
+    /// and that is what makes the app look open but dead. This is the way
+    /// back: ask the tap how it is and put it back.
+    private func startHealthCheck() {
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 2, repeating: 2)
+        timer.setEventHandler { [weak self] in self?.healthCheck() }
+        timer.resume()
+        healthTimer = timer
+    }
+
+    private func healthCheck() {
+        guard Preferences.shared.isEnabled else { return }
+        let now = uptime()
+
+        if tap == nil {
+            if now - rebuiltAt >= 2 {
+                rebuiltAt = now
+                createTapIfPossible()
+            }
+        } else if let tap, !CGEvent.tapIsEnabled(tap: tap) {
+            CGEvent.tapEnable(tap: tap, enable: true)
+            if CGEvent.tapIsEnabled(tap: tap) {
+                Log.shared.info("event tap: switched back on")
+            } else if now - rebuiltAt >= 10 {
+                // The system will not accept this one again, so replace it.
+                Log.shared.info("event tap: replacing the one the system stopped")
+                rebuiltAt = now
+                restart()
+                return
+            }
+        }
+
+        // Sleep invalidates the device objects as well. A scan that finds no
+        // trackpad at all while the framework is loaded is worth repeating.
+        if multitouch.deviceCount == 0, multitouch.isAvailable, now - retriedDevicesAt >= 5 {
+            retriedDevicesAt = now
+            multitouch.refresh()
+        }
     }
 
     @discardableResult
