@@ -6,6 +6,8 @@
 #   dist/NoDragReleaseDelay-<version>-x86_64.pkg     Intel installer
 #   dist/NoDragReleaseDelay-<version>-arm64.dmg      Apple Silicon, drag to Applications
 #   dist/NoDragReleaseDelay-<version>-x86_64.dmg     Intel, drag to Applications
+#   dist/NoDragReleaseDelay-<version>-arm64.app.zip  Apple Silicon, unzipped app
+#   dist/NoDragReleaseDelay-<version>-x86_64.app.zip Intel, unzipped app
 #   dist/SHA256SUMS
 #
 # Artifacts are per-architecture on purpose: a universal binary carries an
@@ -54,9 +56,14 @@ for arch in arm64 x86_64; do
         -srcfolder "$STAGE" \
         -ov -format UDZO \
         "$DIST/NoDragReleaseDelay-$VERSION-$arch.dmg" >/dev/null
+
+    # The bare bundle: what the self-updater's package is checked against, and
+    # the download for anyone who would rather drop the app in by hand.
+    ditto -c -k --keepParent "$APP" \
+        "$DIST/NoDragReleaseDelay-$VERSION-$arch.app.zip"
 done
 
 echo "==> checksums"
-(cd "$DIST" && shasum -a 256 *.pkg *.dmg > SHA256SUMS)
+(cd "$DIST" && shasum -a 256 *.pkg *.dmg *.app.zip > SHA256SUMS)
 
 ls -lh "$DIST"
