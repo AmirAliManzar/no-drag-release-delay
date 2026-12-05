@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-14
+    runs-on: macos-latest
     # `secrets` is not available to a step's `if`, so the identity is handed to
     # the steps through the environment and tested there.
     env:
