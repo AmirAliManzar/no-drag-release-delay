@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] — 2026-12-05
+
+### Fixed
+
+- A trackpad that disappears mid-touch — unplugged, switched off, out of range — can no
+  longer wedge the engine: its contacts are dropped instead of staying counted above zero for
+  the rest of the session, and the same trackpad is registered again when it comes back
+  rather than being suppressed by the identifier it kept.
+- The Setup window's status pill leaves *Starting…* the moment the event tap comes up,
+  instead of waiting for the first release to push a change through the window.
+- *Open* on the Accessibility step lands on the Accessibility list: the System Settings pane
+  identifier for macOS 13 and later is tried first, because the pre-Ventura one still
+  resolved and opened the top of System Settings instead.
+- *Install* in the move banner survives a copy the `.pkg` installers left in place: a
+  root-owned copy is replaced through the same administrator prompt the installer uses,
+  instead of failing into a Finder window.
+- The launch update check runs once: changing a preference no longer restarts its countdown
+  or stacks a second check on top of it.
+
+### Added
+
+- `.app.zip` bundles for both architectures are built by `scripts/package.sh` and published
+  with every release, and their checksums are part of `SHA256SUMS`.
+
+### Changed
+
+- CI builds and verifies one architecture at a time rather than a universal binary, which is
+  the shape the app actually ships in.
+- The README's install table, privacy section and version badge match what is published.
+
 ## [1.3.0] — 2026-11-21
 
 ### Added
@@ -104,6 +134,7 @@ All notable changes to this project are documented here. The format follows
 - Requires macOS 13 or later and Accessibility permission.
 - Inactive while drag lock is enabled, by design.
 
+[1.4.0]: https://github.com/AmirAliManzar/no-drag-release-delay/releases/tag/v1.4.0
 [1.3.0]: https://github.com/AmirAliManzar/no-drag-release-delay/releases/tag/v1.3.0
 [1.2.1]: https://github.com/AmirAliManzar/no-drag-release-delay/releases/tag/v1.2.1
 [1.2.0]: https://github.com/AmirAliManzar/no-drag-release-delay/releases/tag/v1.2.0
